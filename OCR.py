@@ -11,6 +11,14 @@ from strsimpy.normalized_levenshtein import NormalizedLevenshtein
 from EDlogger import logger
 from Screen_Regions import Quad
 
+
+def _is_interrupt(exc: BaseException) -> bool:
+    """ EDAP_Interrupt (stop / game not running), raised into the engine thread with ctype_async_raise. It may arrive
+    while PaddleOCR runs: it must reach the assist, not be taken for an OCR failure (log 2026-12-12 13:18: Stop
+    pressed during the OCR -> 'OCR failed:' with an empty message, PaddleOCR re-initialised, the carrier assist
+    kept on typing). By class name: OCR must not import ED_AP. CarrierHang: the carrier watchdog (a step hung). """
+    return any(c.__name__ in ('EDAP_Interrupt', 'CarrierHang') for c in type(exc).__mro__)
+
 """
 File:OCR.py    
 
@@ -79,6 +87,8 @@ class OCR:
                     use_textline_orientation=False)  # text detection + text recognition
 
         except Exception as e:
+            if _is_interrupt(e):
+                raise
             logger.error(f"Failed to reinitialize PaddleOCR: {e}")
 
     def string_similarity(self, s1: str, s2: str) -> float:
@@ -131,6 +141,9 @@ class OCR:
         try:
             # Remove Alpha channel if it exists
             image2 = cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
+            if getattr(self, '_reinit_pending', False):
+                self._reinit_pending = False
+                self._reinit_paddleocr()
             with self._lock:
                 ocr_data = self.paddleocr.predict(image2)
 
@@ -156,6 +169,11 @@ class OCR:
                 return ocr_data, ocr_textlist
 
         except Exception as e:
+            if _is_interrupt(e):
+                # stop pressed during the OCR: not an OCR failure. PaddleOCR may have been interrupted inside,
+                # it is re-initialised before its next use (not now: that takes seconds and the stop must be fast)
+                self._reinit_pending = True
+                raise
             logger.error(f"OCR failed: {e}")
             # Reinit to avoid hard crash on next call due to corrupted C++ state
             self._reinit_paddleocr()
@@ -183,6 +201,9 @@ class OCR:
         try:
             # Remove Alpha channel if it exists
             image2 = cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
+            if getattr(self, '_reinit_pending', False):
+                self._reinit_pending = False
+                self._reinit_paddleocr()
             with self._lock:
                 ocr_data = self.paddleocr.predict(image2)
 
@@ -213,6 +234,11 @@ class OCR:
                 return ocr_textlist
 
         except Exception as e:
+            if _is_interrupt(e):
+                # stop pressed during the OCR: not an OCR failure. PaddleOCR may have been interrupted inside,
+                # it is re-initialised before its next use (not now: that takes seconds and the stop must be fast)
+                self._reinit_pending = True
+                raise
             logger.error(f"OCR failed: {e}")
             # Reinit to avoid hard crash on next call due to corrupted C++ state
             self._reinit_paddleocr()

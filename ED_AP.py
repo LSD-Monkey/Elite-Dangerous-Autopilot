@@ -24,6 +24,7 @@ from EDShipControl import EDShipControl, CompassTargetOffset
 from EDStationServicesInShip import EDStationServicesInShip
 from EDRecovery import WaypointRecovery, presell_cargo
 from EDEarnings import EarningsTracker
+from EDCarrier import CARRIER_DEFAULTS, CarrierAutojump, CarrierRoute
 from EDSystemMap import EDSystemMap
 from EDlogger import logging
 import Image_Templates
@@ -226,6 +227,9 @@ class EDAutopilot:
         self._launched_early = False
         self.market_test_enabled = False
         self._market_test_params = ('', 1, True)
+        self.carrier_assist_enabled = False
+        self.carrier_autojump = None  # running CarrierAutojump (status for the Carrier tab)
+        self.carrier_running = False  # the engine thread is inside the carrier assist (also while stopping)
 
         # Create instance of each of the needed Classes
         self.scr = Screen.Screen(cb)
@@ -531,6 +535,7 @@ class EDAutopilot:
             "TradeSortBy": "Profit per hour",  # Trade tab: sort order
             "TradeSecsPerJump": 75,  # Trade tab: time per jump if it can not be learned from the journals
             "TradeSecsPerStation": 340,  # Trade tab: time per station (without supercruise) if not learned
+            **CARRIER_DEFAULTS,  # Fleet Carrier Autojump (EDCarrier.py)
         }
 
     def _load_config_file(self, defaults: dict):
@@ -632,6 +637,8 @@ class EDAutopilot:
                          ('TradeDumpForeignCargo', True), ('InterdictionEscapeSystem', True),
                          ('InterdictionRepeatMinutes', 8), ('RepairStopHull', 60), ('DockFirstRequestDelay', 8),
                          ('TradeDataSource', 'Spansh'), ('RefocusEliteAfter', 60), ('PlanetEscapeTime', 45)):
+                cnf.setdefault(k, v)
+            for k, v in CARRIER_DEFAULTS.items():
                 cnf.setdefault(k, v)
             # New trade search defaults (2026-11-11): saved configs with the old defaults get the new ones once
             if not cnf.get('TradeDefaultsV2'):
@@ -4333,6 +4340,18 @@ class EDAutopilot:
         self._market_test_params = (name, qty, sell_back)
         self.market_test_enabled = enable
 
+    def set_carrier_assist(self, enable=True) -> bool:
+        """ Fleet Carrier Autojump (Carrier tab, CATS traversal system). Returns False if a start is refused because
+        the previous run is still stopping (it must not take over the new start: log 2026-12-12 13:18). """
+        if enable and getattr(self, 'carrier_running', False) and not self.carrier_assist_enabled:
+            logger.info("Fleet Carrier Autojump: the previous run is still stopping, start refused.")
+            return False
+        if not enable and self.carrier_assist_enabled:
+            if self.ap_thread is not None and self.ap_thread.is_alive():
+                self.ctype_async_raise(self.ap_thread, EDAP_Interrupt)
+        self.carrier_assist_enabled = enable
+        return True
+
     def set_cv_view(self, enable=True, x=0, y=0):
         self.cv_view = enable
         self.config['Enable_CV_View'] = int(self.cv_view)  # update the config
@@ -4474,7 +4493,7 @@ class EDAutopilot:
     def _any_assist_active(self) -> bool:
         return bool(self.fsd_assist_enabled or self.sc_assist_enabled or self.waypoint_assist_enabled or
                     self.robigo_assist_enabled or self.afk_combat_assist_enabled or self.dss_assist_enabled or
-                    self.single_waypoint_enabled or self.market_test_enabled)
+                    self.single_waypoint_enabled or self.market_test_enabled or self.carrier_assist_enabled)
 
     def _journal_tail_game_state(self) -> str:
         """ Last game state in the current journal ('in_game', 'main_menu', 'shutdown'). Reads only the end of the
@@ -4554,7 +4573,8 @@ class EDAutopilot:
         """ Stops the running assist because the game is not playable (connection lost, main menu, closed). """
         self._game_stop_reason = reason
         logger.warning(f"Game not running: {reason}")
-        never_stop = self.waypoint_assist_enabled and self.config.get('WaypointNeverStop', True)
+        never_stop = (self.waypoint_assist_enabled and self.config.get('WaypointNeverStop', True)) \
+            or self.carrier_assist_enabled  # the carrier autojump waits for the game itself (CarrierAutojump.run)
         self.ap_ckb('log+vce', f"Connection to the game lost or game not running: {reason}. " +
                     ("Waiting for the game." if never_stop else "Stopping the assist."))
         if from_engine:
@@ -4934,6 +4954,38 @@ class EDAutopilot:
             self.market_test_enabled = False
             self.update_ap_status("Idle")
             self.ap_ckb('market_test_stop')
+
+        elif self.carrier_assist_enabled:
+            logger.debug("Running carrier autojump")
+            self.carrier_running = True
+            try:
+                set_focus_elite_window()
+                cj = CarrierAutojump(self, CarrierRoute.load())
+                self.carrier_autojump = cj
+            except BaseException:
+                self.carrier_running = False
+                raise
+            try:
+                cj.run()
+            except EDAP_GameNotRunning:
+                self._release_keys_safe()
+                cj.on_error(getattr(self, '_game_stop_reason', '') or 'game not running')
+                self.ap_ckb('log', "Fleet Carrier Autojump stopped: game not running. Progress saved.")
+            except EDAP_Interrupt:
+                logger.debug("Stopping carrier autojump")
+                self._release_keys_safe()
+                self.ap_ckb('log', "Fleet Carrier Autojump stopped. Progress saved, the route resumes at the "
+                                   "next system.")
+            except Exception as e:
+                logger.exception("Fleet Carrier Autojump failed")
+                self._release_keys_safe()
+                cj.on_error(str(e))
+                self.ap_ckb('log+vce', f"Fleet Carrier Autojump stopped with error: {e}")
+            finally:
+                self.carrier_running = False
+            self.carrier_assist_enabled = False
+            self.update_ap_status("Idle")
+            self.ap_ckb('carrier_stop')
 
         # Check once EDAPGUI loaded to prevent errors logging to the listbox before loaded
         if self.gui_loaded:

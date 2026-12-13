@@ -1,3 +1,153 @@
+# 13/12/2026 v1.9.4 b61 - carrier system search without OCR
+The OCR check of the system search (name in the search field, selected suggestion, system name in the panel SYSTEM
+INFORMATION) read names wrong and stopped good plots.
+- REMOVED the OCR of the search field, of the suggestions and of the system name in the panel.
+- CHANGED the search uses the keys of the ship's route (EDGalaxyMap): up, select, type, down x N, select. Checked like
+  the ship's route checks NavRoute.json: by the journal - `CarrierJumpRequest` to another system -> back to the
+  docking menu, next suggestion (3 at most). Plot steps 7 instead of 8.
+- The button SET CARRIER DESTINATION is still only clicked when it lights up under the mouse; it is looked for by OCR
+  only when it does not light up at the click position.
+- Tests: right / wrong / no jump request, search keys without OCR, button OCR only when not lit. Replayed with the
+  video frames: the same keys as in the recording.
+
+# 13/12/2026 v1.9.4 b60 - carrier mode never stops on its own
+- NEW watchdog: a step in the game (plot attempt, refuel, way back) without progress for CarrierHangTimeout s
+  (Settings > Fleet Carrier, default 300) is interrupted (CarrierHang into the engine thread, again every 60 s while
+  stuck - also inside the OCR). EDAP goes all the way back to the docking menu - checked, else back / right panel key
+  until GuiFocus 0 - and tries again after 30 s.
+- CHANGED errors no longer end the carrier mode (jump not plotted after 3 attempts, way back failed, any error): back,
+  30 s, new attempt with the saved route (a set jump is taken over). Discord note at most every 30 min.
+- CHANGED game gone (connection lost, main menu, closed): waits for the game / reconnects like the Waypoint
+  fail-safe, then goes on (was: stop). Not docked: checks again every minute (was: stop).
+- NEW refuel: one new attempt after 20 s when a check failed. 'Nothing to donate' is no failure.
+- Only STOP and the end of the route end the carrier mode. Tests: error + hang + not docked in a row end only with
+  the route; STOP ends; game gone waits; the watchdog interrupts a hung step.
+
+# 13/12/2026 v1.9.4 b59 - refuel: tritium depot window was not recognised
+In game (12/12 23:59 and 13/12 01:18) the refuel stopped at step B3 although the TRITIUM DEPOT window was open with
+DONATE TRITIUM selected (debug screenshot): the only picture was taken 0.3 s after the key, during the opening
+animation (it showed the tiles behind), and its OCR took 13.4 s - longer than the whole wait of 8 s, so there was no
+second picture. The final select on DONATE TRITIUM was never pressed.
+- FIXED screen checks take at least two pictures, also when one OCR takes longer than the wait (plot too).
+- FIXED wait for the opening animation before the first picture (tritium depot 1 s / 0.8 s, transfer screen 1 s).
+- CHANGED the depot window is read at half size: real screenshot 3.4 s instead of 6.2 s, DONATE TRITIUM found the
+  same (bright share 0.87).
+- Replayed: a first picture of the opening window, then the open one - DONATE TRITIUM and CONFIRM DEPOSIT pressed.
+- The refuel stop at 23:31 ('no tile is selected') came from Elite losing the focus for 35 s - stopping was right.
+
+# 12/12/2026 v1.9.4 b58 - checked carrier refuel
+Made from the recording of 12/12/2026 19:04 (video, keys and journal of the datalogger): ship loads tritium from the
+carrier cargo (right panel - INVENTORY - TRANSFER - row TRITIUM - hold left - CONFIRM ITEMS TRANSFER, journal
+`CargoTransfer` 1232 t toship), then donates it (CARRIER SERVICES - TRITIUM DEPOT - DONATE TRITIUM - CONFIRM DEPOSIT,
+journal `CarrierDepositFuel` 701 t, total 1000 t - the estimate of b57 had 299 t, the game had 299 t).
+- NEW refuel steps A1-A6 / B1-B5 with a screen check before every key (bright share of the entry, measured in the
+  video: selected 0.63-0.94, not selected 0.02-0.17) and the journal as confirmation. The refuel is on again
+  (was off in b56). Replaces the blind CATS sequences; refuel mode and tritium slot are only kept for the import.
+- NEW the transfer runs only when the ship carries less tritium than the depot misses (Cargo.json); a full depot
+  is skipped. Nothing to load: back out, donate what the ship has.
+- NEW a failed check stops before the key, debug screenshot, checked way back to the docking menu; the route goes
+  on (refuel by hand).
+- CHANGED steps 1-2 of the plot (docking menu, tile) are shared with the refuel (_select_carrier_services,
+  _select_tile); replayed with the plot video: same keys as before.
+- Replayed with the frames of the refuel video: same keys as the recording; stuck tab, stuck CONFIRM ITEMS TRANSFER,
+  stuck CONFIRM DEPOSIT and nothing to load end without a select on a wrong button.
+- Tested in game (12/12/2026 19:33, after the jump to Puekea IW-E d11-1389): ship 531 t, so no transfer; B1-B5 in
+  34 s, 54 t donated, depot 1000 t, back in the docking menu.
+- NEW the tritium per jump is also learned from a deposit (Total - Amount = level before it): the estimate was 947 t,
+  the deposit showed 946 t (54 t for 499.3 ly with a full depot, 53 t for 499.9 ly with 352-617 t before - the depot
+  level seems to count; on a conflict the newest jump wins).
+- Refuel steps shown as 'refuel step B1' (was 'B1/A6/B5').
+
+# 12/12/2026 v1.9.4 b57 - carrier tritium no longer one jump behind
+The game takes the tritium at the jump, but writes the new depot level (CarrierStats) only when carrier management is
+opened. EDAP showed the level of before the jump until then (journal 12/12: 511 t shown after the jump to Iowhaik
+JM-W at 12:49, the game reported 458 t at 12:50; 458 t shown after Froarsts EY-H at 13:20, 405 t reported at 17:13).
+- NEW jumps since the last report are counted (CarrierLocation / CarrierJump with another system; CarrierLocation at
+  login is no jump) and subtracted at once; the tab marks the value '(est.)' until the game reports it.
+- NEW tritium per jump learned from the journal: 5 t + distance x rate, rounded up; the rate is narrowed down by all
+  jumps seen (PAXG with 3732 t used: 0.0959-0.0960 t/ly; 483.62 ly 52 t, 499.7 ly 53 t, a short jump 12 t).
+  Distances from the StarPos of CarrierJump. Replayed with the journals of 12/12: every estimate equals the level the
+  game reported later. CarrierDepositFuel resets the count (its Total is current). 10 journals read at the start
+  (0.07 s) so that the rate is known at once.
+- 'Tritium needed' of the route: learned tritium per jump x jumps left when known (Spansh calculates a personal
+  carrier, wrong for a squadron carrier).
+
+# 12/12/2026 v1.9.4 b56 - carrier: a screen check before every key ('the bot presses wrong buttons all the time')
+The CATS key sequences (jump_nav_1, jump_fail, refuel) are blind: fixed keys with fixed waits. Any delay or another
+selection made them press wrong buttons. The plot is now done step by step with checks taken from the recordings
+(both videos of 12/12/2026, frames scaled back to the game at 3440x1440 and read with EDAP's OCR):
+- NEW 'selected' check: bright share around the text of an entry / tile / button (selected 0.77-0.92, not selected
+  0.0-0.18 in the recordings). Regions measured at 3440x1440, scaled with the screen height.
+- NEW steps: 1 docking menu CARRIER SERVICES selected -> 2 station services, selection moved tile by tile to
+  CARRIER MANAGEMENT, checked after every key -> 3 management, label NAVIGATION -> 4 OPEN GALAXY MAP selected ->
+  5 map title CARRIER MODE -> 6 name in the search field, selected suggestion = the system -> 7 panel system ->
+  8 button lights up under the mouse -> click. A failed check: no further key, debug screenshot
+  carrier_check_<step>, checked way back to the docking menu (instead of the blind jump_fail sequence).
+- Replayed with the video frames (every key switches to the frame that follows in the recording): the keys are
+  exactly those of the recording (select, right, right, down, select, down, select, select, up, select, type, down,
+  select, click). Also: nothing selected in the docking menu -> down first; started in the wrong screen -> back to
+  the docking menu; game does not react -> stop after the first key; button does not light up -> no click.
+- The tritium refuel is not run for now (blind CATS sequences, no recording of a refuel yet), with a message.
+
+# 12/12/2026 v1.9.4 b55 - carrier test run in game: slow OCR, Stop did not stop, route started behind the carrier
+Test runs of the commander 13:05-13:19 (autopilot.log): 'it does not click and Stop does not work properly'.
+- FIX the click was never reached: the OCR of the panel (1892x1008 px) took 47 s in game, the map title 20-30 s.
+  The commander pressed Stop 1 s before the click. Now: panel region around the click position (806x475 px at
+  3440x1440), image scaled to a 720 px screen height, no title OCR after opening the map from carrier management.
+  Measured on the recording at 3440x1440: 2.1-2.8 s instead of 14 s (in game ~3.4x slower). At half size OCR also
+  reads whole lines; at full size the heading came as 'SYSTEM' + 'INFORMATION' and was not found - the panel check
+  now joins the pieces of a line (map labels left of the panel are dropped first).
+- FIX Stop: the interrupt arrived during the OCR; OCR.image_ocr took it for an OCR failure ('OCR failed:' with an
+  empty message), re-initialised PaddleOCR and returned - the assist kept on typing (13:18:15). OCR now passes
+  EDAP_Interrupt on (all assists) and re-initialises PaddleOCR before its next use instead.
+- FIX Start/Stop button: its text changed only every 3 s, a 2nd click on 'Stop' started the assist again (13:08:34-36,
+  13:18:07-13:18:13). The button changes at once, shows 'Stopping...' and is disabled until the engine thread has
+  left the assist; a start while the old run is still stopping is refused.
+- FIX the route started at Iowhairld AQ-E c25-632 although the carrier was already in the next system Iowhairld
+  NA-Y c14-1059 (a jump back). The carrier's system is taken from the journal (CarrierJump, CarrierLocation, docked
+  at it); systems up to it are skipped at the start.
+
+# 12/12/2026 v1.9.4 b54 - carrier jump plotted like the ship's route (recording of 01:27 UTC)
+The commander recorded how a carrier jump is set (video 2026-12-12 02-27-23, CarrierJumpRequest Iowhairld AQ-E
+c25-632 after 24 s): carrier management -> navigation -> open galaxy map -> search -> 1st suggestion -> panel SYSTEM
+INFORMATION -> button SET CARRIER DESTINATION. Apart from the button it is the ship's galaxy map search.
+No datalogger key log exists for it (the datalogger had no OBS connection), the steps were read from the video.
+- NEW the carrier map is operated by keyboard with EDAP's galaxy map search (EDGalaxyMap._search_system: UI_Up,
+  UI_Select, type, UI_Down, UI_Select) instead of mouse clicks on fixed positions of the CATS table (search field,
+  1st result).
+- NEW OCR checks: map title 'CARRIER MODE | SET DESTINATION' (the ship's map is closed first), the system in the
+  SYSTEM INFORMATION panel (wrong system -> next suggestion; the end of the name must match exactly, neighbouring
+  systems differ only in the last digits), panel unreadable -> no blind click.
+- NEW the button is found among the two 'SET CARRIER DESTINATION' texts (line and yellow button, the lower one), also
+  with OCR errors ('SET CARGIER DESTINATION' in the recording). Checked with EDAP's PaddleOCR on frames of the video:
+  map mode, system and button position correct on all frames with the panel.
+- The jump is started only by the mouse click on SET CARRIER DESTINATION (keys do not work there, said the
+  commander). It is now always the last step after selecting the system, at the mouse position of the recording:
+  video 1280x720 with the 3440x1440 game in rows 100-633 -> 2487, 511 (button 2235-2796 / 461-569; CATS had
+  2520, 504). Mouse onto the button, 0.6 s hover, click; without a jump request after 6 s one more click at the
+  button position found by OCR. Panel not read by OCR -> click anyway, the journal checks the system.
+- After the jump request the game returns to carrier management by itself: 2x back to the docking menu.
+- Carrier tab: the click position of the jump button can be changed (own calibration first).
+
+# 12/12/2026 v1.9.4 b53 - Fleet Carrier Autojump (CATS traversal system built in)
+CATS 3.2.1 runs on this PC for the carrier jumps. Its traversal system is now part of EDAP (new Carrier tab, new mode
+'Fleet Carrier Autojump', docs/Carrier.md).
+- NEW route of systems: text, Spansh CSV, Spansh fleet carrier router (tritium per jump), 'Import from CATS' (route,
+  webhook, tritium slot, refuel mode, key sequences, carrier data). Start system selectable, progress saved after
+  every jump (a stopped route resumes at the next system).
+- NEW autojump: carrier management -> navigation -> galaxy map -> search -> jump button, every step confirmed by the
+  journal (CarrierJumpRequest, CarrierJumpCancelled -> re-plot, CarrierJump), retries with the 'jump_fail' sequence,
+  manual mode (system name on the clipboard). A jump already set at the start is taken over.
+- Differences to CATS: the jump button is found by OCR (resolution independent, CATS clicks fixed positions and failed
+  on 3440x1440 in the session of 12/12 01:50), mouse positions can be calibrated in the tab, the CATS key sequences
+  are sent as the primary key of the Elite bindings, squadron carriers are recognised in the journal (CATS used the
+  personal sequences for the squadron carrier PAXG because the refuel mode was 'personal'), carrier data per
+  CarrierID (personal and squadron carrier are not mixed up).
+- NEW tritium refuel after each jump (CATS sequences, personal / after 8 items / squadron), checked by
+  CarrierDepositFuel; low tritium voice warning; tritium need and ETA of the route.
+- NEW Discord webhook messages (per jump or one edited message) with countdown, ETA and jump stage.
+- Not taken over: power saving mode (game restart between jumps), CAPI admin interface.
+
 # 16/11/2026 v1.9.4 b52 - planet ahead while aligning for the jump
 13:19 right after undocking from Rucker Enterprise (orbits Ostyat A 2): the route target was behind the planet, the
 FSD did not charge ('target obscured'), EDAP aligned towards the target at 50% for 45 s and the game pulled the ship

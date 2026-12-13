@@ -252,6 +252,54 @@ SETTINGS: list[dict] = [
          tip="Language model of the text recognition. Needs a restart."),
     dict(section="OCR", key="OCRMobile", label="Fast OCR model (less accurate)", type="bool", restart=True,
          tip="Smaller and faster text recognition model, for slow PCs. Needs a restart."),
+
+    # --- Fleet carrier autojump (CATS) -------------------------------------------------------------------------
+    dict(section="Fleet Carrier", key="CarrierAutoPlot", label="Plot the carrier jumps", type="bool",
+         tip="EDAP opens carrier management and sets every jump itself. Off: EDAP asks you to plot the jump (the "
+             "system name is on the clipboard) and waits for it."),
+    dict(section="Fleet Carrier", key="CarrierRefuel", label="Refill tritium after each jump", type="bool",
+         tip="After each jump: if the ship carries less tritium than the depot misses, it loads tritium from the "
+             "carrier cargo (right panel - INVENTORY - TRANSFER), then donates it at the TRITIUM DEPOT. Every key "
+             "is checked on the screen first and confirmed in the journal. Needs tritium in the carrier cargo."),
+    dict(section="Fleet Carrier", key="CarrierRefuelMode", label="Refuel mode", type="choice",
+         choices=["Personal (first 8 items)", "Personal (after 8 items)", "Squadron"],
+         tip="Personal (first 8 items): tritium entry of the CARRIER in the transfer list is reachable without S; "
+             "slot = W presses from 'Confirm item transfer'.\nPersonal (after 8 items): slot = S presses after one W."
+             "\nSquadron: squadron bank, slot = S presses from the top commodity.\nOnly kept for the CATS "
+             "import: the checked refuel finds the tritium row on the screen."),
+    dict(section="Fleet Carrier", key="CarrierTritiumSlot", label="Tritium slot", type="int", min=0, max=100,
+         tip="Number of key presses to reach the tritium entry (see refuel mode), like the CATS option. Only kept "
+             "for the CATS import: the checked refuel finds the tritium row on the screen."),
+    dict(section="Fleet Carrier", key="CarrierRefuelDelay", label="Refuel after departure (s)", type="int",
+         min=60, max=900, tip="The refuel starts this long after the departure time (services are back online)."),
+    dict(section="Fleet Carrier", key="CarrierHangTimeout", label="Hang: go back after (s)", type="int",
+         min=60, max=1800, tip="A step in the game (plot, refuel, way back) that makes no progress for this long is "
+                               "interrupted: EDAP goes all the way back to the docking menu and tries again. The "
+                               "carrier mode never stops on an error, only with STOP or at the end of the route."),
+    dict(section="Fleet Carrier", key="CarrierCooldown", label="Next jump after departure (s)", type="int",
+         min=200, max=1200, tip="The next jump is plotted this long after the departure of the last one (jump and "
+                                "FSD cool down)."),
+    dict(section="Fleet Carrier", key="CarrierJumpInterval", label="Time per jump for the ETA (s)", type="int",
+         min=600, max=3600, tip="Average time of one jump incl. countdown and cool down, for the arrival estimate."),
+    dict(section="Fleet Carrier", key="CarrierJumpTimeout", label="Wait for the jump event (s)", type="int",
+         min=60, max=3600, tip="Max. time after the departure to wait for 'CarrierJump' in the journal."),
+    dict(section="Fleet Carrier", key="CarrierPlotRetries", label="Attempts to plot a jump", type="int", min=1,
+         max=20, tip="The jump is re-plotted (after the 'jump_fail' key sequence) if the journal did not confirm it."),
+    dict(section="Fleet Carrier", key="CarrierConfirmTimeout", label="Wait for the jump request (s)", type="int",
+         min=3, max=60, tip="Time to wait for 'CarrierJumpRequest' after pressing the jump button."),
+    dict(section="Fleet Carrier", key="CarrierUseOCRButton", label="Find the jump button by OCR", type="bool",
+         tip="Only when the button does not light up at the click position (Carrier tab): looks for the jump "
+             "button text on screen. The system name is not read by OCR (checked by the journal)."),
+    dict(section="Fleet Carrier", key="CarrierJumpButtonText", label="Jump button text (OCR)", type="str",
+         tip="Text of the jump button in the carrier galaxy map (part of it is enough)."),
+    dict(section="Fleet Carrier", key="CarrierLowTritium", label="Low tritium warning (t)", type="int", min=0,
+         max=1000, tip="Voice warning when the depot falls below this level."),
+    dict(section="Fleet Carrier", key="CarrierDiscordWebhook", label="Discord webhook URL", type="str",
+         tip="Discord channel webhook for the jump messages (empty = off)."),
+    dict(section="Fleet Carrier", key="CarrierDiscordSingleMessage", label="Discord: edit one message", type="bool",
+         tip="Edits one message for the whole route instead of posting one per jump."),
+    dict(section="Fleet Carrier", key="CarrierDiscordImage", label="Discord image URL", type="str",
+         tip="Optional picture shown in the Discord messages."),
 ]
 
 

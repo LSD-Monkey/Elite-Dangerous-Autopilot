@@ -132,6 +132,9 @@ class APGui:
             'Single Waypoint Assist': "Fly to the system and/or station entered above (test of a single waypoint).",
             'ELW Scanner': "Will perform FSS scans while FSD Assist is traveling between stars. \nIf the FSS shows a signal in the region of Earth, \nWater or Ammonia type worlds, it will announce that discovery.",
             'AFK Combat Assist': "Used with a AFK Combat ship in a Rez Zone.",
+            'Fleet Carrier Autojump': "Flies your fleet carrier along the route of the Carrier tab (like CATS):\n"
+                                      "plots every jump, refills tritium, Discord messages.\nStart docked at the "
+                                      "carrier with 'Carrier Services' selected.",
             'RollRate': "Roll rate your ship has in deg/sec. Higher the number the more maneuverable the ship.",
             'PitchRate': "Pitch (up/down) rate your ship has in deg/sec. Higher the number the more maneuverable the ship.",
             'YawRate': "Yaw rate (rudder) your ship has in deg/sec. Higher the number the more maneuverable the ship.",
@@ -210,6 +213,8 @@ class APGui:
         self.DSS_A_running = False
         self.SWP_A_running = False
         self.AFK_A_running = False
+        self.CA_running = False
+        self.carrier_tab = None
 
         self.cv_view = False
 
@@ -352,6 +357,13 @@ class APGui:
             logger.debug("Detected 'dss_stop' callback msg")
             self.checkboxvar['DSS Assist'].set(0)
             self.check_cb('DSS Assist')
+        elif msg == 'carrier_stop':
+            logger.debug("Detected 'carrier_stop' callback msg")
+            self.checkboxvar['Fleet Carrier Autojump'].set(0)
+            self.check_cb('Fleet Carrier Autojump')
+        elif msg == 'carrier_start':
+            self.checkboxvar['Fleet Carrier Autojump'].set(1)
+            self.check_cb('Fleet Carrier Autojump')
         elif msg == 'market_test_stop':
             self.checkboxvar['Market Test'].set(0)
             self._mode_stopped('Market Test')
@@ -380,6 +392,9 @@ class APGui:
 
             self.checkboxvar['DSS Assist'].set(0)
             self.check_cb('DSS Assist')
+
+            self.checkboxvar['Fleet Carrier Autojump'].set(0)
+            self.check_cb('Fleet Carrier Autojump')
 
             self.checkboxvar['Single Waypoint Assist'].set(0)
             self.check_cb('Single Waypoint Assist')
@@ -790,7 +805,8 @@ class APGui:
         ap = self.ed_ap
         return any([ap.fsd_assist_enabled, ap.sc_assist_enabled, ap.waypoint_assist_enabled,
                     ap.robigo_assist_enabled, ap.afk_combat_assist_enabled, ap.dss_assist_enabled,
-                    getattr(ap, 'market_test_enabled', False), getattr(ap, 'single_waypoint_enabled', False)])
+                    getattr(ap, 'market_test_enabled', False), getattr(ap, 'single_waypoint_enabled', False),
+                    getattr(ap, 'carrier_assist_enabled', False)])
 
     def _run_ship_action(self, name: str, func):
         """ Runs a ship action started by a GUI button (throttle, Align to Target, ...) in a background thread.
@@ -928,6 +944,8 @@ class APGui:
             webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/WaypointEditor.md")
         elif tab_text == "Colonization":
             webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/ColonizationEditor.md")
+        elif tab_text == "Carrier":
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Carrier.md")
         elif tab_text == "TCE":
             webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/TCE.md")
         else:
@@ -976,10 +994,11 @@ class APGui:
 
     # Assist modes: checkbox name -> (start function, stop function, running flag attribute)
     MODE_FIELDS = ('FSD Route Assist', 'Supercruise Assist', 'Waypoint Assist', 'Robigo Assist',
-                   'AFK Combat Assist', 'DSS Assist')
+                   'AFK Combat Assist', 'DSS Assist', 'Fleet Carrier Autojump')
 
     def _mode_funcs(self, field):
         return {
+            'Fleet Carrier Autojump': (self.start_carrier, self.stop_carrier, 'CA_running'),
             'FSD Route Assist': (self.start_fsd, self.stop_fsd, 'FSD_A_running'),
             'Supercruise Assist': (self.start_sc, self.stop_sc, 'SC_A_running'),
             'Waypoint Assist': (self.start_waypoint, self.stop_waypoint, 'WP_A_running'),
@@ -1004,6 +1023,9 @@ class APGui:
             running = getattr(self, flag, False)
             if checked and not running:
                 if field == 'Waypoint Assist' and not self._ensure_waypoint_file():
+                    self.checkboxvar[field].set(0)
+                    return
+                if field == 'Fleet Carrier Autojump' and not self._ensure_carrier_route():
                     self.checkboxvar[field].set(0)
                     return
                 self._set_other_modes_state(field, 'disabled')
@@ -1116,6 +1138,38 @@ class APGui:
             self.log_msg("The waypoint file is empty or invalid.")
             return False
         return True
+
+    def _ensure_carrier_route(self) -> bool:
+        """ Fleet Carrier Autojump needs a route with systems left (Carrier tab). """
+        from EDCarrier import CarrierRoute
+        if self.carrier_tab is not None:
+            self.carrier_tab.save_route()
+        route = CarrierRoute.load()
+        if not route.systems:
+            self.log_msg("Fleet Carrier Autojump: enter a route in the Carrier tab first.")
+            return False
+        if route.remaining() <= 0:
+            self.log_msg("Fleet Carrier Autojump: the route is complete. Choose the start system in the Carrier tab.")
+            return False
+        return True
+
+    def start_carrier(self):
+        if self.ed_ap.set_carrier_assist(True) is False:
+            # the previous run is still stopping (e.g. in an OCR): no start, the box goes back to off
+            self.log_msg("Fleet Carrier Autojump is still stopping - start again in a moment.")
+            self.root.after(0, lambda: (self.checkboxvar['Fleet Carrier Autojump'].set(0),
+                                        self._set_other_modes_state('Fleet Carrier Autojump', 'normal'),
+                                        self._mode_stopped('Fleet Carrier Autojump')))
+            self.CA_running = False
+            return
+        self.CA_running = True
+        self.log_msg("Fleet Carrier Autojump start")
+
+    def stop_carrier(self):
+        self.ed_ap.set_carrier_assist(False)
+        self.CA_running = False
+        self.log_msg("Fleet Carrier Autojump stop")
+        self.update_statusline("Idle")
 
     def start_afk(self):
         self.ed_ap.set_afk_combat_assist(True)
@@ -1237,6 +1291,11 @@ class APGui:
         page_tce_integration.grid_columnconfigure(0, weight=1)
         self._nb.add(page_tce_integration, text="TCE")
         self.ed_ap.tce_integration.create_gui_tab(self, page_tce_integration)
+
+        # === Fleet Carrier (CATS traversal system) ===
+        page_carrier = ttk.Frame(self._nb)
+        self._nb.add(page_carrier, text="Carrier")
+        self._page_carrier = page_carrier
 
         # ==============================================================================================================
         # MAIN TAB: modes | live status, log
@@ -1390,6 +1449,10 @@ class APGui:
         # ==============================================================================================================
         self.settings_tab = SettingsTab(page1, self.ed_ap.config, self.ed_ap.default_config(),
                                         on_change=self.on_setting_change, on_dirty=self.on_settings_dirty)
+
+        # CARRIER TAB (after the settings tab: 'Import from CATS' updates the settings shown there)
+        from EDAPCarrierTab import CarrierTab
+        self.carrier_tab = CarrierTab(self, self._page_carrier)
 
         # ==============================================================================================================
         # DEBUG/TEST TAB
