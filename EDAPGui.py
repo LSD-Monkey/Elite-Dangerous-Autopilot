@@ -570,7 +570,7 @@ class APGui:
         self.update_statusline("Idle")
 
     def about(self):
-        webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui")
+        webbrowser.open_new("https://github.com/LSD-Monkey/EDAP")
 
     def check_for_updates(self, repo_path):
         try:
@@ -630,7 +630,7 @@ class APGui:
         pass
 
     def open_changelog(self):
-        webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/ChangeLog.md")
+        webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/ChangeLog.md")
 
     def open_discord(self):
         webbrowser.open_new("https://discord.gg/HCgkfSc")
@@ -931,26 +931,26 @@ class APGui:
         if tab_text == "Trade":
             webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Trade.md")
         elif tab_text == "Ship":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/RollPitchYaw.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/RollPitchYaw.md")
         elif tab_text == "Main":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/Main.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Main.md")
         elif tab_text == "Settings":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/Settings.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Settings.md")
         elif tab_text == "Debug/Test":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/DebugTest.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/DebugTest.md")
         elif tab_text == "Calibration":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/Calibration.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Calibration.md")
         elif tab_text == "Waypoints":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/WaypointEditor.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/WaypointEditor.md")
         elif tab_text == "Colonization":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/ColonizationEditor.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/ColonizationEditor.md")
         elif tab_text == "Carrier":
             webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Carrier.md")
         elif tab_text == "TCE":
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/TCE.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/TCE.md")
         else:
             messagebox.showwarning("Warning", f"No match for tab text '{tab_text}'. Please report to developers.")
-            webbrowser.open_new("https://github.com/SumZer0-git/EDAPGui/blob/main/docs/Main.md")
+            webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Main.md")
 
 
     def entry_update(self, event):
