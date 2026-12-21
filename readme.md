@@ -57,6 +57,23 @@ Also Note: This repository is provided for educational purposes as a in depth pr
 ## Colonization (Construction Projects) Editor
 Aids with colonization construction projects, determining what commodities are needed for each project. Additional information can be found [here](docs/ColonizationEditor.md). 
 
+# Optional Additional Programs
+These tools are **not** needed to run EDAP. They live in the `tools` folder and have their own requirements.
+
+## ED-Datalogger
+A standalone logger (independent of EDAP) that records while you record gameplay with OBS:
+key presses (only while Elite Dangerous has focus), changes to `Status.json`, new Journal lines,
+NavRoute/Cargo/Market and other companion files, plus OBS sync markers so every entry can be matched
+to a video frame. Each OBS recording becomes one session folder. All data stays local.
+
+```sh
+> cd tools\ed-datalogger
+> pip install -r requirements.txt
+> python datalogger.py --obs-password YOUR_PASSWORD
+```
+Enable the OBS WebSocket server first (*Tools → WebSocket Server Settings*, port 4455). Without OBS use
+`python datalogger.py --manual` (Ctrl+C stops). Details (German): [tools/ed-datalogger/README.md](tools/ed-datalogger/README.md).
+
 # Limitations:
 * Will only work with Windows (not Linux)
 * Default HUD colors must be used, if you changed those colors, this autopilot will not work

@@ -28,3 +28,4 @@ crash.log
 autopilot *.log
 configs/earnings.json
 configs/earnings.json.tmp
+tools/ed-datalogger/sessions/
