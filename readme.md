@@ -62,8 +62,8 @@ an earnings and session report, configurable hotkeys.
 
 ### Advanced (work with the code)
 ```sh
-git clone https://github.com/LSD-Monkey/EDAP.git
-cd EDAP
+git clone https://github.com/LSD-Monkey/Elite-Dangerous-Autopilot.git
+cd Elite-Dangerous-Autopilot
 pip install -r requirements.txt      # or: install_requirements.bat
 python EDAPGui.py
 ```

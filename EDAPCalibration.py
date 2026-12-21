@@ -362,7 +362,7 @@ class Calibration:
 
     @staticmethod
     def calibrate_region_help():
-        webbrowser.open_new("https://github.com/LSD-Monkey/EDAP/blob/main/docs/Calibration.md")
+        webbrowser.open_new("https://github.com/LSD-Monkey/Elite-Dangerous-Autopilot/blob/main/docs/Calibration.md")
 
     def calibrate_callback(self):
         self.ap.calibrate_target()

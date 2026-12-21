@@ -32,7 +32,7 @@ from EDlogger import logger
 
 ARDENT_BASE = "https://api.ardent-insight.com/v2"
 SPANSH_SEARCH = "https://spansh.co.uk/api/stations/search"
-USER_AGENT = "EDAP-TradeFinder/1.0 (github.com/LSD-Monkey/EDAP)"
+USER_AGENT = "EDAP-TradeFinder/1.0 (github.com/LSD-Monkey/Elite-Dangerous-Autopilot)"
 
 # Station types that can never be used (construction sites, points of interest)
 EXCLUDED_TYPES = {'gameplaypoi', 'planetaryconstructiondepot', 'spaceconstructiondepot', 'colonisationship'}
